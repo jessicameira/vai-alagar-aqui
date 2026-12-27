@@ -16,6 +16,7 @@ import json
 import os
 import re
 import sys
+import time
 import unicodedata
 import urllib.parse
 import urllib.request
@@ -144,8 +145,15 @@ def previsao(pontos: list[tuple[float, float]]) -> list[list[dict]]:
         "daily": "precipitation_sum", "timezone": "America/Sao_Paulo",
         "past_days": 1, "forecast_days": DIAS_PREVISAO,
     })
-    with urllib.request.urlopen(url, timeout=60) as resp:
-        corpo = json.load(resp)
+    for tentativa in range(1, 5):  # o serviço às vezes demora a responder: tenta de novo com espera
+        try:
+            with urllib.request.urlopen(url, timeout=60) as resp:
+                corpo = json.load(resp)
+            break
+        except OSError:
+            if tentativa == 4:
+                raise
+            time.sleep(15 * tentativa)
     saida = []
     for local in (corpo if isinstance(corpo, list) else [corpo]):
         d = local["daily"]
