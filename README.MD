@@ -60,6 +60,8 @@ bairros e mostra um aviso na página.
 
 ## Em produção
 
+Site: **https://vai-alagar-aqui.vercel.app/**
+
 - **Banco:** PostgreSQL no Neon (plano gratuito).
 - **Site e API:** Vercel (plano gratuito), publicados a cada push na branch `main`.
   Variável de ambiente na Vercel: `DATABASE_URL`.
