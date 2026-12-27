@@ -7,6 +7,7 @@ Probabilidade = chance de o bairro ter ao menos uma dessas solicitações no dia
 no dia + dia anterior. Estimada com os dias de 2024 a 2026 e suavizada para bairros/faixas com poucos dias.
 """
 import json
+import sys
 import re
 import unicodedata
 from datetime import date
@@ -88,10 +89,10 @@ def historico_ruas(eventos: pd.DataFrame, chuvosos: pd.DatetimeIndex) -> dict:
 
 
 def main() -> None:
-    solicitacoes = pd.concat([ai.carregar_solicitacoes(a) for a in ai.ANOS], ignore_index=True)
+    solicitacoes = pd.concat([ai.carregar_solicitacoes(a) for a in ai.anos_com_arquivo("156-{ano}.csv")], ignore_index=True)
     eventos = solicitacoes[solicitacoes["Subdivisao"].isin(SUBTIPOS_ALAGAMENTO)]
 
-    diaria = ai.chuva_diaria(pd.concat([ai.carregar_chuva_horaria(a) for a in ai.ANOS], ignore_index=True))
+    diaria = ai.chuva_diaria(pd.concat([ai.carregar_chuva_horaria(a) for a in ai.anos_com_arquivo("INMET_CURITIBA_{ano}.CSV")], ignore_index=True))
     periodo = diaria.loc[eventos["data"].min():eventos["data"].max()].dropna(subset=["chuva_janela_mm"])
     faixa_dia = pd.Series(
         pd.cut(periodo["chuva_janela_mm"], bins=FAIXAS_MM + [float("inf")], labels=False, right=False),
@@ -152,4 +153,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")  # acentos e "≥" no console do Windows
     main()

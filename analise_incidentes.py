@@ -5,13 +5,16 @@ Saídas (pasta `saida/`):
 - incidentes_dias_chuvosos.csv: solicitações por bairro em cada dia chuvoso
 - chuva_diaria.csv: chuva diária (horário de Brasília) e classificação de cada dia
 """
+import sys
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
 
 PASTA_DADOS = Path(__file__).parent / "data"
 PASTA_SAIDA = Path(__file__).parent / "saida"
-ANOS = (2024, 2025, 2026)
+ANO_INICIAL = 2024
+ANOS = tuple(range(ANO_INICIAL, date.today().year + 1))  # do ano inicial até o ano atual
 
 ASSUNTO = "Drenagem"
 FUSO = "America/Sao_Paulo"
@@ -25,6 +28,14 @@ MIN_SOLICITACOES_BAIRRO = 30  # bairros com menos solicitações não entram no 
 
 
 # ---------------------------------------------------------------- leitura
+
+def anos_com_arquivo(padrao: str) -> list[int]:
+    """Anos de ANOS que já têm arquivo baixado (ex.: o INMET do ano novo demora a sair)."""
+    anos = [a for a in ANOS if (PASTA_DADOS / padrao.format(ano=a)).exists()]
+    if not anos:
+        raise SystemExit(f"Nenhum arquivo {padrao} em {PASTA_DADOS}. Rode antes: python baixar_dados.py")
+    return anos
+
 
 def carregar_solicitacoes(ano: int) -> pd.DataFrame:
     """Solicitações do assunto escolhido, com data de criação, bairro, subtipo e rua."""
@@ -116,9 +127,9 @@ def incidentes_em_dias_chuvosos(matriz: pd.DataFrame, diaria: pd.DataFrame) -> p
 
 def executar_analise() -> dict[str, pd.DataFrame | pd.Series]:
     """Roda a análise completa e devolve as tabelas (usado pelo script e pelo notebook)."""
-    solicitacoes = pd.concat([carregar_solicitacoes(a) for a in ANOS], ignore_index=True)
+    solicitacoes = pd.concat([carregar_solicitacoes(a) for a in anos_com_arquivo("156-{ano}.csv")], ignore_index=True)
     # os anos são unidos antes do cálculo para a janela e o fuso não quebrarem na virada do ano
-    diaria = chuva_diaria(pd.concat([carregar_chuva_horaria(a) for a in ANOS], ignore_index=True))
+    diaria = chuva_diaria(pd.concat([carregar_chuva_horaria(a) for a in anos_com_arquivo("INMET_CURITIBA_{ano}.CSV")], ignore_index=True))
 
     # só dias cobertos pelas duas fontes e com chuva conhecida
     periodo = diaria.loc[solicitacoes["data"].min():solicitacoes["data"].max()]
@@ -173,4 +184,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")  # acentos e "≥" no console do Windows
     main()

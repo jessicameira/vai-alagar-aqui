@@ -8,6 +8,7 @@ bueiro entupido feitas à Central 156, cruzado com a chuva medida pelo INMET (es
 
 ```
 venv\Scripts\activate
+python baixar_dados.py                    # baixa 156, INMET e bairros para data/ (só o que mudou)
 python preparar_bairros.py                # só uma vez: contorno oficial dos bairros (IPPUC)
 python gerar_site.py                      # recalcula site/dados.js e site/bairros.js a partir de data/
 cd site
@@ -39,19 +40,27 @@ previsto, uma faixa de alerta. A divisa de bairros vem do IPPUC
    e o **nível de risco** é o aumento em relação a um dia sem chuva no mesmo bairro
    (≤ 10 pontos = baixo, ≤ 20 = moderado, ≤ 35 = alto, acima = muito alto).
 
-## Publicação (GitHub Pages)
+## Em produção (atualização automática)
 
-O site é só a pasta `site/` (HTML, CSS e JS estáticos), então pode ser publicado em qualquer hospedagem estática.
-O repositório já tem o workflow `.github/workflows/pages.yml`, que publica `site/` a cada push na branch `main`:
+Site: **https://jessicameira.github.io/vai-alagar-aqui/**
 
-1. Crie um repositório público no GitHub e envie o projeto (`git push -u origin main`).
-2. No GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-3. Acompanhe em **Actions**; o link fica `https://<usuario>.github.io/<repositorio>/`.
+O site funciona sozinho, sem depender de nenhum computador pessoal. Todo dia às 09:00 (Brasília)
+o GitHub Actions roda `.github/workflows/pages.yml`, que:
 
-Para atualizar os dados: rode `gerar_site.py`, aumente o `?v=` dos scripts em `site/index.html`
-(para o navegador não usar a versão antiga em cache) e faça um novo push.
+1. `baixar_dados.py`: baixa das fontes públicas só o que mudou
+   - Central 156: espelho de dados abertos da Prefeitura de Curitiba na UFPR (https://dadosabertos.c3sl.ufpr.br/curitiba/156/), atualizado diariamente;
+   - INMET: dados históricos anuais (https://portal.inmet.gov.br/dadoshistoricos), estação A807, atualizados mensalmente;
+   - IPPUC: divisa oficial de bairros.
+2. `preparar_bairros.py` e `gerar_site.py`: refazem o cálculo e geram `site/dados.js` e `site/bairros.js`.
+3. Guarda os arquivos gerados no repositório e publica a pasta `site/` no GitHub Pages.
 
-Os dados brutos (`data/`), o `.env` e o modelo `.docx` não vão para o repositório (veja `.gitignore`).
+A previsão do tempo (Open-Meteo) e a busca de endereço (Nominatim) são consultadas pelo navegador de
+quem acessa, a cada visita. Nenhuma das fontes exige chave de API.
+
+Para forçar uma atualização: aba **Actions → Atualizar e publicar site → Run workflow**.
+Se uma fonte estiver fora do ar, a execução falha e o site continua no ar com os dados anteriores.
+
+Para rodar tudo no próprio computador: `python baixar_dados.py`, depois `preparar_bairros.py` e `gerar_site.py`.
 
 ## A análise exploratória
 
@@ -98,6 +107,8 @@ Os limiares ficam no topo de `analise_incidentes.py`.
 - `analise_incidentes.py`: leitura, cálculos e tabelas (rodar este arquivo gera tudo).
 - `graficos.py`: funções que desenham os gráficos.
 - `analise.ipynb`: notebook que chama as funções acima e mostra tabelas e gráficos.
+- `baixar_dados.py`: baixa os dados brutos das fontes públicas para `data/`.
+- `.github/workflows/pages.yml`: atualização diária e publicação automática.
 - `preparar_bairros.py`: converte a divisa de bairros do IPPUC para `data/bairros_curitiba.geojson`.
 - `gerar_site.py`: calcula as probabilidades e gera `site/dados.js` e `site/bairros.js`.
 - `site/`: o site (`index.html`, `estilo.css`, `app.js`, `dados.js`, `bairros.js`).
