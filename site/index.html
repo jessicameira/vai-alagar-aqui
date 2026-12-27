@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vai alagar aqui? Risco de alagamento em Curitiba</title>
+  <meta name="description" content="Digite um endereço de Curitiba e veja a chance de alagamento hoje e nos próximos dias, com base na previsão do tempo e no histórico de reclamações do 156.">
+  <meta property="og:title" content="Vai alagar aqui? Risco de alagamento em Curitiba">
+  <meta property="og:description" content="Chance de alagamento por endereço e por bairro, com a previsão do tempo e o histórico do 156.">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#257de0">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌧️</text></svg>">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="estilo.css?v=1">
+</head>
+<body>
+  <header class="topo">
+    <div class="topo-linha">
+      <h1>Vai alagar aqui?</h1>
+      <a class="emergencia" href="tel:199">Emergência: Defesa Civil <strong>199</strong></a>
+    </div>
+    <p>Digite um endereço de Curitiba para ver a chance de alagamento hoje e nos próximos dias,
+       com base na previsão do tempo e no histórico de reclamações do 156.</p>
+    <form id="busca" class="busca" autocomplete="off">
+      <label for="endereco" class="sr">Endereço</label>
+      <input id="endereco" type="search" placeholder="Ex.: Rua XV de Novembro, Centro" required>
+      <button type="submit">Buscar</button>
+    </form>
+    <div id="atalhos" class="atalhos" hidden>
+      <span class="atalhos-titulo" id="atalhos-titulo">Maior risco hoje:</span>
+      <span id="atalhos-lista"></span>
+    </div>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <ul id="opcoes" class="opcoes" hidden></ul>
+    <div id="escolha-bairro" class="escolha-bairro" hidden>
+      <label for="bairro-manual">Não identificamos o bairro desse endereço. Escolha o bairro:</label>
+      <select id="bairro-manual"></select>
+    </div>
+  </header>
+
+  <p id="simulacao" class="simulacao" hidden>
+    Modo simulação: a previsão foi trocada por <span id="simulacao-mm"></span> de chuva (dia + anterior) em todos os dias.
+    <a href="./">Voltar à previsão real</a>
+  </p>
+
+  <section id="alerta" class="alerta" hidden role="alert">
+    <span class="alerta-icone" aria-hidden="true">▲</span>
+    <div>
+      <strong id="alerta-titulo"></strong>
+      <p id="alerta-texto"></p>
+      <p class="alerta-nota">Estimativa feita a partir da previsão do tempo, não é um alerta oficial.</p>
+    </div>
+  </section>
+
+  <main id="resultado" hidden>
+    <section class="cartao principal">
+      <div class="local">
+        <h2 id="r-bairro"></h2>
+        <p id="r-endereco" class="secundario"></p>
+      </div>
+      <div class="risco-hoje">
+        <span id="r-nivel" class="nivel"></span>
+        <p class="numero"><span id="r-prob"></span><small>chance de alagamento registrado no bairro hoje</small></p>
+        <p id="r-explica" class="secundario"></p>
+      </div>
+    </section>
+
+    <section class="cartao recomendacoes" id="r-recomendacoes-cartao">
+      <h3>O que fazer</h3>
+      <ul id="r-recomendacoes"></ul>
+    </section>
+
+    <section class="cartao">
+      <h3>Próximos 7 dias</h3>
+      <p class="secundario">Chuva prevista (dia + dia anterior) e chance de alagamento no bairro.</p>
+      <div id="r-dias" class="dias"></div>
+      <p id="r-sem-previsao" class="aviso" hidden>Não foi possível obter a previsão do tempo agora. Veja abaixo a chance por intensidade de chuva.</p>
+    </section>
+
+    <div class="duas-colunas">
+      <section class="cartao">
+        <h3>Chance por intensidade de chuva</h3>
+        <p class="secundario">Histórico do bairro de <span class="periodo"></span>.</p>
+        <table class="tabela-faixas">
+          <thead><tr><th>Chuva no dia + dia anterior</th><th>Chance</th><th class="barra-col" aria-hidden="true"></th></tr></thead>
+          <tbody id="r-faixas"></tbody>
+        </table>
+      </section>
+
+      <section class="cartao">
+        <h3 id="r-hist-titulo">Histórico da rua</h3>
+        <div id="r-rua"></div>
+        <div id="mapa" class="mapa" aria-label="Mapa com o endereço encontrado"></div>
+      </section>
+    </div>
+  </main>
+
+  <section class="cartao panorama">
+    <div class="panorama-topo">
+      <div>
+        <h2>Curitiba por bairro</h2>
+        <p class="secundario" id="panorama-sub">Carregando a previsão…</p>
+      </div>
+      <div class="seletor-dia" role="group" aria-label="Dia do mapa">
+        <button type="button" data-dia="0" aria-pressed="true">Hoje</button>
+        <button type="button" data-dia="1" aria-pressed="false">Amanhã</button>
+      </div>
+    </div>
+    <div id="mapa-geral" class="mapa-geral" aria-label="Mapa dos bairros de Curitiba coloridos pelo risco de alagamento"></div>
+    <ul class="legenda" aria-label="Legenda">
+      <li><span class="amostra baixo"></span>Risco baixo</li>
+      <li><span class="amostra moderado"></span>Moderado</li>
+      <li><span class="amostra alto"></span>Alto</li>
+      <li><span class="amostra muito-alto"></span>Muito alto</li>
+    </ul>
+    <p class="secundario">Clique em um bairro para ver os detalhes.</p>
+  </section>
+
+  <details class="cartao metodo">
+    <summary>Como calculamos</summary>
+    <p>Consideramos como <strong>alagamento</strong> as solicitações de Drenagem feitas à Central 156 dos tipos
+       <em>Alagamentos</em>, <em>Limpeza de tubulação</em> e <em>Limpeza e desobstrução de caixa de captação</em>
+       (bueiro entupido), que são os que mais aumentam em dias de chuva.</p>
+    <p>Para cada bairro, calculamos em quantos dias de <span class="periodo"></span> houve pelo menos uma dessas
+       solicitações, separando os dias pela chuva medida pelo INMET (estação A807) no dia e no dia anterior.
+       Bairros e faixas com poucos dias são ajustados em direção ao comportamento médio da cidade.</p>
+    <p>O <strong>nível de risco</strong> mede quanto a chuva prevista aumenta a chance em relação a um dia
+       sem chuva no mesmo bairro: até +10 pontos percentuais = baixo; até +20 = moderado; até +35 = alto; acima disso = muito alto.
+       No mapa da cidade, a previsão de cada bairro é a do seu ponto central.</p>
+    <p><strong>Limitações:</strong> a chuva histórica vem de uma única estação; reclamações dependem de alguém
+       ligar para o 156; a previsão do tempo pode errar. Use como indicação, não como alerta oficial.</p>
+    <p class="secundario">Fontes: Central 156 / Prefeitura de Curitiba, INMET, divisa de bairros do IPPUC,
+       previsão <a href="https://open-meteo.com/">Open-Meteo</a>, endereços e mapa
+       © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.
+       O endereço digitado é enviado ao serviço Nominatim (OpenStreetMap) para ser localizado.
+       Dados gerados em <span id="gerado-em"></span>.</p>
+  </details>
+
+  <footer class="rodape">
+    Em emergência: <a href="tel:199">Defesa Civil 199</a> · <a href="tel:193">Bombeiros 193</a> ·
+    Abrigo e assistência social: <a href="tel:156">Central 156</a>
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="dados.js?v=1"></script>
+  <script src="bairros.js?v=1"></script>
+  <script src="app.js?v=1"></script>
+</body>
+</html>
