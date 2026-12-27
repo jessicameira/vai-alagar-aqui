@@ -1,0 +1,10 @@
+{
+  "name": "vai-alagar-aqui",
+  "private": true,
+  "description": "API do site Vai alagar aqui? (funções da Vercel que leem o PostgreSQL)",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "pg": "^8.13.0"
+  }
+}

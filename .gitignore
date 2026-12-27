@@ -6,3 +6,5 @@ __pycache__/
 .ipynb_checkpoints/
 *.docx
 ~$*
+node_modules/
+.vercel/

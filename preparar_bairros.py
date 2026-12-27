@@ -11,7 +11,7 @@ from pathlib import Path
 import shapefile
 from pyproj import Transformer
 
-from gerar_site import normalizar
+from atualizar_banco import normalizar
 
 PASTA_DADOS = Path(__file__).parent / "data"
 ENTRADA = PASTA_DADOS / "DIVISA_DE_BAIRROS_SIRGAS.zip"

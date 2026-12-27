@@ -1,0 +1,60 @@
+# Carga diária do banco: baixa 156 + INMET + bairros, refaz a análise e grava no PostgreSQL.
+# O site (Vercel) lê o banco pela API; a conexão fica no segredo DATABASE_URL do repositório.
+name: Atualizar banco de dados
+
+on:
+  schedule:
+    - cron: "0 12 * * *"   # todo dia às 09:00 de Brasília (o 156 é publicado de madrugada)
+  workflow_dispatch:        # botão "Run workflow" na aba Actions
+
+permissions:
+  contents: write           # só para o commit de manutenção (ver último passo)
+
+concurrency:
+  group: banco
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependências
+        run: pip install pandas==3.0.5 pyshp==3.2.0 pyproj==3.8.0 "psycopg[binary]==3.3.11"
+
+      # os dados brutos (~700 MB) ficam guardados entre uma execução e outra;
+      # baixar_dados.py só baixa de novo o que mudou nas fontes
+      - name: Recuperar dados já baixados
+        uses: actions/cache@v4
+        with:
+          path: data
+          key: dados-${{ github.run_id }}
+          restore-keys: dados-
+
+      - name: Baixar dados (156, INMET, IPPUC)
+        run: python baixar_dados.py
+
+      - name: Analisar e gravar no PostgreSQL
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          python preparar_bairros.py
+          python atualizar_banco.py
+
+      # o GitHub desliga agendamentos de repositórios sem commits há 60 dias:
+      # se o último commit tiver mais de 50 dias, faz um commit vazio para manter a rotina ativa
+      - name: Manter o agendamento ativo
+        run: |
+          ultimo=$(git log -1 --format=%ct)
+          if [ $(( $(date +%s) - ultimo )) -gt $(( 50 * 86400 )) ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -m "Mantém a atualização diária ativa"
+            git push
+          fi

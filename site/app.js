@@ -1,11 +1,12 @@
-/* Vai alagar aqui? — endereço -> bairro (Nominatim) -> previsão (Open-Meteo) -> probabilidade (dados.js)
+/* Vai alagar aqui? — endereço -> bairro (Nominatim) -> previsão (Open-Meteo) -> probabilidade (API/PostgreSQL)
    Panorama: previsão no centro de cada bairro -> mapa colorido, atalhos e faixa de alerta. */
 "use strict";
 
-const D = window.DADOS;
-const GEO = window.BAIRROS_GEO;
+// preenchidos por carregarDados(), a partir da API (/api/dados e /api/contornos), que lê o PostgreSQL
+let D;
+let GEO;
+let TIPOS_LOGRADOURO;
 const CAIXA_CURITIBA = "-49.40,-25.34,-49.18,-25.65"; // oeste, norte, leste, sul
-const TIPOS_LOGRADOURO = new Set(D.tipos_logradouro);
 const ALIASES_BAIRRO = {
   "CIDADE INDUSTRIAL DE CURITIBA": "CIDADE INDUSTRIAL",
   "CIC": "CIDADE INDUSTRIAL",
@@ -363,20 +364,28 @@ function renderRua(chave, rua) {
       sendo <strong>${b.alagamentos}</strong> de alagamento declarado. Busque um endereço para ver o histórico da rua.</p>`;
     return;
   }
-  const h = D.ruas[`${normalizarRua(rua)}|${chave}`];
-  if (!h) {
-    caixa.innerHTML = `<p class="secundario">Nenhuma reclamação de alagamento ou bueiro entupido registrada
-      nesta rua, neste bairro, entre ${D.periodo[0]} e ${D.periodo[1]}.</p>`;
-    return;
-  }
-  const [total, emChuva, alag, ultima] = h;
-  caixa.innerHTML = `
-    <div class="rua-numeros">
-      <div><strong>${total}</strong>reclamações</div>
-      <div><strong>${emChuva}</strong>em dias de chuva</div>
-      <div><strong>${alag}</strong>de alagamento declarado</div>
-    </div>
-    <p class="secundario">Entre ${D.periodo[0]} e ${D.periodo[1]}. Última em ${ultima}.</p>`;
+  caixa.innerHTML = `<p class="secundario">Consultando o histórico da rua…</p>`;
+  const pedido = (renderRua.pedido = {}); // ignora respostas de buscas anteriores
+  historicoRua(normalizarRua(rua), chave).then((h) => {
+    if (renderRua.pedido !== pedido) return;
+    if (!h.total) {
+      caixa.innerHTML = `<p class="secundario">Nenhuma reclamação de alagamento ou bueiro entupido registrada
+        nesta rua, neste bairro, entre ${D.periodo[0]} e ${D.periodo[1]}.</p>`;
+      return;
+    }
+    caixa.innerHTML = `
+      <div class="rua-numeros">
+        <div><strong>${h.total}</strong>reclamações</div>
+        <div><strong>${h.chuvoso}</strong>em dias de chuva</div>
+        <div><strong>${h.alagamentos}</strong>de alagamento declarado</div>
+      </div>
+      <p class="secundario">Entre ${D.periodo[0]} e ${D.periodo[1]}. Última em ${h.ultima}.</p>`;
+  }).catch((e) => {
+    console.error(e);
+    if (renderRua.pedido === pedido) {
+      caixa.innerHTML = `<p class="secundario">Não foi possível consultar o histórico da rua agora.</p>`;
+    }
+  });
 }
 
 function renderDias(chave, dias) {
@@ -518,6 +527,31 @@ async function buscar(evento) {
   }
 }
 
+// ------------------------------------------------------------------ dados (API sobre o PostgreSQL)
+
+async function api(caminho) {
+  const resp = await fetch(caminho);
+  if (!resp.ok) throw new Error(`${caminho} respondeu ${resp.status}`);
+  return resp.json();
+}
+
+const historicoRua = (rua, bairro) => api("api/rua?" + new URLSearchParams({ rua, bairro }));
+
+async function carregarDados() {
+  mostrarStatus("Carregando os dados…");
+  try {
+    [D, GEO] = await Promise.all([api("api/dados"), api("api/contornos")]);
+  } catch (e) {
+    console.error(e);
+    mostrarStatus("Não foi possível carregar os dados agora. Tente de novo em alguns minutos.", true);
+    $("panorama-sub").textContent = "Dados indisponíveis no momento.";
+    return;
+  }
+  TIPOS_LOGRADOURO = new Set(D.tipos_logradouro);
+  mostrarStatus("");
+  iniciar();
+}
+
 // ------------------------------------------------------------------ início
 
 function iniciar() {
@@ -558,4 +592,4 @@ function iniciar() {
   }
 }
 
-iniciar();
+carregarDados();

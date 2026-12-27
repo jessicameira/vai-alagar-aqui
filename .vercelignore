@@ -1,0 +1,7 @@
+venv/
+data/
+saida/
+__pycache__/
+.ipynb_checkpoints/
+*.ipynb
+*.docx
